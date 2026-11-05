@@ -1,0 +1,4 @@
+<!DOCTYPE connections>
+<qgsPgConnections version="1.0">
+    <postgis allowGeometrylessTables="false" geometryColumnsOnly="false" name="IF4040 PostGIS" publicOnly="false" saveUsername="false" database="faskes_indonesia" sslmode="SslPrefer" port="5432" savePassword="false" estimatedMetadata="false" service="" dontResolveType="false" host="localhost" projectsInDatabase="false" schema=""/>
+</qgsPgConnections>
