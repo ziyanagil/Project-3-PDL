@@ -77,6 +77,12 @@ psql -U postgres -d faskes_indonesia -f src/ddl_faskes_indonesia.sql
 ```
 
 ### Langkah 2: Ekstrak Dataset (Unzip)
+
+> *Catatan 1: Karena ukuran dataset terlalu besar, untuk mengekstrak batas wilayah administrasi GeoJSON dan jaringan jalan OpenStreetMap GeoPackage, unduh file zip pada tautan di bawah, kemudian letakkan file zip pada folder zip:*
+
+#### https://data.humdata.org/dataset/84a1d98a-790b-4d66-9d14-bbfa48500802/resource/e1421da4-8f48-47d2-ac49-79ff5bfa4d24/download/idn_admin_boundaries.geojson.zip 
+#### https://production-raw-data-api.s3.amazonaws.com/ISO3/IDN/roads/hotosm_idn_roads_osm_gpkg.zip
+
 Sebelum menjalankan proses seeding, pastikan file dataset spasial di dalam folder `src/zip/` telah diekstrak:
 ```bash
 cd src/zip
@@ -89,7 +95,7 @@ unzip -q hotosm_idn_roads_osm_gpkg.zip -d hotosm_idn_roads_osm_gpkg
 
 cd ..
 ```
-> *(Catatan: Script `seed_data.py` telah dilengkapi fitur auto-resolver yang otomatis mengenali file dataset baik yang diekstrak ke dalam subfolder `.geojson` / `.gpkg` maupun yang diekstrak langsung mendatar di dalam folder `zip/`).*
+> *(Catatan 2: Script `seed_data.py` telah dilengkapi fitur auto-resolver yang otomatis mengenali file dataset baik yang diekstrak ke dalam subfolder `.geojson` / `.gpkg` maupun yang diekstrak langsung mendatar di dalam folder `zip/`).*
 
 ### Langkah 3: Jalankan Seeding Otomatis (Python)
 Jalankan script python untuk memproses dan memasukkan seluruh data spasial nasional ke database PostgreSQL:
