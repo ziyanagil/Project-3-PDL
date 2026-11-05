@@ -1,0 +1,10 @@
+/__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+/src/__pycache__/
+
+/.DS_Store
+/src/zip/.DS_Store
+/src/.DS_Store
