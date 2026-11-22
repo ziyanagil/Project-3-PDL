@@ -1,26 +1,3 @@
-#!/usr/bin/env python3
-"""
-IF4040 PEMODELAN DATA LANJUT - PROJECT III (POSTGIS)
-SCRIPT SEEDING & DATA CLEANSING SPASIAL NASIONAL (SELURUH INDONESIA)
-
-Script ini memproses seluruh dataset mentah di workspace secara komprehensif:
-  - idn_admin1.geojson      : Seluruh 34 Provinsi di Indonesia (100%)
-  - idn_admin2.geojson      : Seluruh 522 Kabupaten/Kota di Indonesia (100%)
-  - idn_admin3.geojson      : Seluruh 7.069 Kecamatan se-Indonesia (100%)
-  - idn_adminpoints.geojson : Titik Ibukota & Pusat Administrasi se-Indonesia
-  - idn_adminlines.geojson  : Garis Batas Administrasi Negara, Provinsi, Kab/Kota
-  - indonesia_hxl.geojson   : Seluruh 17.862 Fasilitas Kesehatan & 10.412 Tapak Bangunan
-  - roads.gpkg              : Jaringan Jalan Nasional (Jalan Tol, Arteri, Kolektor, Lokal)
-
-Fitur Utama:
-  1. Streaming File Writer: Menulis langsung ke file SQL tanpa membebani RAM.
-  2. Batch Transaction: Mengelompokkan INSERT dalam transaksi (BEGIN/COMMIT)
-     sehingga eksekusi psql 20x-50x lebih cepat.
-  3. Data Cleansing Terpadu: Normalisasi amenity faskes, parsing spesialisasi M:N,
-     pembersihan kelas jalan OSM, konversi GPKG WKB ke PostGIS.
-=============================================================================
-"""
-
 import os
 import sys
 import json
@@ -30,14 +7,12 @@ import subprocess
 import time
 
 def sql_escape(val):
-    """Escape string untuk query SQL aman."""
     if val is None:
         return "NULL"
     val_str = str(val).replace("'", "''")
     return f"'{val_str}'"
 
 def parse_gpkg_geom(blob):
-    """Mengekstrak tipe geometri WKB dan WKB Hex dari format binary GeoPackage standard."""
     if not blob or len(blob) < 8 or blob[:2] != b"GP":
         return None, None
     flags = blob[3]
@@ -68,7 +43,6 @@ class NationalSeeder:
         self.in_transaction = False
 
     def resolve_path(self, *parts):
-        """Mencari file/folder di base_dir, base_dir/zip, parent, atau flat filename secara cerdas."""
         candidates = [
             os.path.join(self.base_dir, *parts),
             os.path.join(self.base_dir, "zip", *parts),
