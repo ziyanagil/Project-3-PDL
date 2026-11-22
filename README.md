@@ -90,7 +90,7 @@ createdb -U postgres faskes_indonesia
 psql -U postgres -d faskes_indonesia -f src/ddl_faskes_indonesia.sql
 ```
 
-### Langkah 2: Unduh & Ekstrak Dataset (Unzip)
+### Langkah 2 (Opsional): Unduh & Ekstrak Dataset/Unzip (Langkah ini bisa dilewati jika ukuran dataset terlalu besar. Semua dataset pada sumber telah diekstrak ke seed_data.sql sehingga langsung bisa dilanjutkan ke langkah 4)
 
 > *Catatan 1: Karena ukuran dataset terlalu besar untuk disimpan di repositori Git, unduh kedua arsip dataset berikut dan letakkan di dalam folder `src/zip/`:*
 > - **Batas Wilayah Administrasi (HDX GeoJSON):** https://data.humdata.org/dataset/84a1d98a-790b-4d66-9d14-bbfa48500802/resource/e1421da4-8f48-47d2-ac49-79ff5bfa4d24/download/idn_admin_boundaries.geojson.zip
@@ -111,7 +111,7 @@ cd ..
 ```
 > *(Catatan 2: Script `seed_data.py` telah dilengkapi fitur auto-resolver yang otomatis mengenali file dataset baik yang diekstrak ke dalam subfolder `.geojson` / `.gpkg` maupun yang diekstrak langsung mendatar di dalam folder `zip/`).*
 
-### Langkah 3: Jalankan Seeding Otomatis (Python)
+### Langkah 3 (Opsional): Jalankan Seeding Otomatis (Python) (Prasyarat: Menjalankan Langkah 2)
 Pastikan posisi terminal berada di folder `src/`, lalu jalankan:
 ```bash
 python3 seed_data.py
@@ -121,14 +121,9 @@ python3 seed_data.py
 > 2. Menghasilkan file SQL `seed_data.sql` berisi **100% data nasional tanpa batasan/limit** (memuat seluruh 257.812 ruas jalan, batas administrasi, 17.862 faskes, 10.414 tapak bangunan, dll).
 > 3. Langsung mengeksekusinya ke database PostgreSQL `faskes_indonesia` via `psql`.
 
-*(Alternatif jika file `seed_data.sql` sudah tersedia dan ingin langsung dimuat ulang ke database):*
+### Langkah 4: Seed Data
 ```bash
 psql -U postgres -d faskes_indonesia -f seed_data.sql
-```
-
-### Langkah 4: Eksekusi Query Analisis Spasial
-```bash
-psql -U postgres -d faskes_indonesia -f queries.sql
 ```
 
 ---
