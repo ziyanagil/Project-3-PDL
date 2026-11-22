@@ -1,7 +1,7 @@
 # IF4040 Pemodelan Data Lanjut — Project III (Spatial Database & PostGIS)
 ### Sistem Informasi Geografis Terpadu: Fasilitas Pelayanan Kesehatan, Jaringan Jalan, dan Wilayah Administratif Indonesia
 
-[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-blue.svg)](https://www.postgresql.org/)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-18-blue.svg)](https://www.postgresql.org/)
 [![PostGIS](https://img.shields.io/badge/PostGIS-3.7-green.svg)](https://postgis.net/)
 [![QGIS](https://img.shields.io/badge/QGIS-3.28+-darkgreen.svg)](https://qgis.org/)
 [![Python](https://img.shields.io/badge/Python-3.10+-yellow.svg)](https://www.python.org/)
@@ -21,12 +21,12 @@ Basis data spasial ini memodelkan integrasi tiga tipe data spasial standar OGC (
 
 ```text
 Project-3-PDL/
-├── README.md                      # Dokumentasi terpadu & panduan cepat
+├── README.md                      # Dokumentasi terpadu & panduan menjalankan program
 ├── connection.xml                 # Profil koneksi PostGIS siap import untuk QGIS
+├── assets/
+│   └── model_relasional.svg       # Diagram skema relasional 3NF
 └── src/
     ├── ddl_faskes_indonesia.sql   # Skema DDL tabel, constraint FK, dan spatial index GiST
-    ├── ddl_postgis_project3.sql   # Salinan sinkronisasi DDL
-    ├── faskes_indonesia.sql       # Gabungan DDL + 15 Query Spasial siap kumpul
     ├── queries.sql                # Kumpulan 15 query spasial & analitik (5 kategori)
     ├── seed_data.py               # Script otomatisasi ETL & seeding ke PostgreSQL
     ├── seed_data.sql              # File SQL hasil generate seeding (306.515 baris data)
@@ -41,49 +41,62 @@ Project-3-PDL/
 ## 3. Prasyarat & Instalasi Software
 
 ### macOS (Homebrew)
+Paket `postgis` (v3.7+) pada Homebrew dikompilasi untuk **PostgreSQL 18+**. Gunakan perintah berikut agar versi server, CLI (`psql`), dan ekstensi PostGIS selaras:
+
 ```bash
-# Instal PostgreSQL, PostGIS, GDAL, dan QGIS
-brew install postgresql@17 postgis gdal
+# 1. Instal PostgreSQL 18, PostGIS, GDAL, dan QGIS
+brew install postgresql@18 postgis gdal
 brew install --cask qgis
 
-# Jalankan service PostgreSQL & buat role postgres
-brew services start postgresql@17
-createuser -s postgres
+# 2. Arahkan perintah CLI (psql, createdb, dropdb) ke PostgreSQL 18
+brew link --force --overwrite postgresql@18
+
+# 3. Hentikan versi PostgreSQL lama (jika ada) dan jalankan PostgreSQL 18
+brew services stop postgresql@17 2>/dev/null || true
+brew services restart postgresql@18
+
+# 4. Verifikasi versi aktif & buat superuser role 'postgres'
+psql --version
+createuser -s postgres 2>/dev/null || true
 ```
+
+> **Catatan Troubleshooting (macOS):**
+> - Jika muncul error `extension "postgis" is not available`, pastikan PostgreSQL versi lama (`@16`/`@17`) sudah dihentikan dan layanan aktif berada di `@18` (cek lokasi ekstensi via `find /opt/homebrew -name "postgis.control"`).
+> - Jika muncul error `Symbol not found` pada `plpgsql.dylib` setelah pembaruan Homebrew, jalankan `brew services restart postgresql@18` agar proses server di memori memuat pustaka terbaru.
 
 ### Linux (Ubuntu / Debian)
 ```bash
 sudo apt update && sudo apt install -y postgresql postgresql-contrib postgis gdal-bin python3 qgis
 sudo systemctl enable --now postgresql
+sudo -u postgres createuser -s postgres 2>/dev/null || true
 ```
 
 ### Windows
-Instal **PostgreSQL 16/17** via [EnterpriseDB](https://www.enterprisedb.com/downloads/postgres-postgresql-downloads), centang opsi **PostGIS Bundle** di Application Stack Builder, dan unduh **QGIS** dari [qgis.org](https://qgis.org/).
+Instal **PostgreSQL 17/18** via [EnterpriseDB](https://www.enterprisedb.com/downloads/postgres-postgresql-downloads), centang opsi **PostGIS Bundle** di *Application Stack Builder*, dan unduh **QGIS** dari [qgis.org](https://qgis.org/).
 
 ---
 
 ## 4. Cara Menjalankan Program
 
-Jalankan perintah berikut secara berurutan melalui terminal:
+Jalankan perintah berikut secara berurutan melalui terminal dari direktori utama (`Project-3-PDL/`):
 
 ### Langkah 1: Siapkan Database & Eksekusi DDL
 ```bash
 # (Opsional) Hapus database lama jika ingin reset bersih dari awal
 dropdb -U postgres --if-exists faskes_indonesia
 
-# Buat database baru & jalankan DDL
+# Buat database baru & jalankan skema DDL + ekstensi PostGIS
 createdb -U postgres faskes_indonesia
 psql -U postgres -d faskes_indonesia -f src/ddl_faskes_indonesia.sql
 ```
 
-### Langkah 2: Ekstrak Dataset (Unzip)
+### Langkah 2: Unduh & Ekstrak Dataset (Unzip)
 
-> *Catatan 1: Karena ukuran dataset terlalu besar, untuk mengekstrak batas wilayah administrasi GeoJSON dan jaringan jalan OpenStreetMap GeoPackage, unduh file zip pada tautan di bawah, kemudian letakkan file zip pada folder zip:*
+> *Catatan 1: Karena ukuran dataset terlalu besar untuk disimpan di repositori Git, unduh kedua arsip dataset berikut dan letakkan di dalam folder `src/zip/`:*
+> - **Batas Wilayah Administrasi (HDX GeoJSON):** https://data.humdata.org/dataset/84a1d98a-790b-4d66-9d14-bbfa48500802/resource/e1421da4-8f48-47d2-ac49-79ff5bfa4d24/download/idn_admin_boundaries.geojson.zip
+> - **Jaringan Jalan OSM (HOTOSM GeoPackage):** https://production-raw-data-api.s3.amazonaws.com/ISO3/IDN/roads/hotosm_idn_roads_osm_gpkg.zip
 
-#### https://data.humdata.org/dataset/84a1d98a-790b-4d66-9d14-bbfa48500802/resource/e1421da4-8f48-47d2-ac49-79ff5bfa4d24/download/idn_admin_boundaries.geojson.zip 
-#### https://production-raw-data-api.s3.amazonaws.com/ISO3/IDN/roads/hotosm_idn_roads_osm_gpkg.zip
-
-Sebelum menjalankan proses seeding, pastikan file dataset spasial di dalam folder `src/zip/` telah diekstrak:
+Ekstrak kedua file tersebut di dalam folder `src/zip/`:
 ```bash
 cd src/zip
 
@@ -93,21 +106,22 @@ unzip -q idn_admin_boundaries.geojson.zip -d idn_admin_boundaries.geojson
 # Ekstrak jaringan jalan OpenStreetMap GeoPackage
 unzip -q hotosm_idn_roads_osm_gpkg.zip -d hotosm_idn_roads_osm_gpkg
 
+# Pindah ke direktori src/ untuk langkah berikutnya
 cd ..
 ```
 > *(Catatan 2: Script `seed_data.py` telah dilengkapi fitur auto-resolver yang otomatis mengenali file dataset baik yang diekstrak ke dalam subfolder `.geojson` / `.gpkg` maupun yang diekstrak langsung mendatar di dalam folder `zip/`).*
 
 ### Langkah 3: Jalankan Seeding Otomatis (Python)
-Jalankan script python untuk memproses dan memasukkan seluruh data spasial nasional ke database PostgreSQL:
+Pastikan posisi terminal berada di folder `src/`, lalu jalankan:
 ```bash
 python3 seed_data.py
 ```
 > **Catatan:** Script `seed_data.py` secara otomatis:
 > 1. Membaca dataset spasial dari folder `zip/`.
-> 2. Menghasilkan file SQL `seed_data.sql` berisi **100% data nasional tanpa batasan/limit** (memuat seluruh 257.812 ruas jalan, seluruh batas administrasi, 17.862 faskes, 10.414 tapak bangunan, dll).
+> 2. Menghasilkan file SQL `seed_data.sql` berisi **100% data nasional tanpa batasan/limit** (memuat seluruh 257.812 ruas jalan, batas administrasi, 17.862 faskes, 10.414 tapak bangunan, dll).
 > 3. Langsung mengeksekusinya ke database PostgreSQL `faskes_indonesia` via `psql`.
 
-*(Alternatif jika file `seed_data.sql` sudah di-generate sebelumnya dan ingin langsung di-load ulang):*
+*(Alternatif jika file `seed_data.sql` sudah tersedia dan ingin langsung dimuat ulang ke database):*
 ```bash
 psql -U postgres -d faskes_indonesia -f seed_data.sql
 ```
@@ -119,90 +133,42 @@ psql -U postgres -d faskes_indonesia -f queries.sql
 
 ---
 
-## 5. Visualisasi di QGIS (Spatial Viewer)
+## 5. Visualisasi & Eksekusi Query di QGIS (Spatial Viewer)
 
+### A. Menghubungkan Database ke QGIS
 1. Buka aplikasi **QGIS**.
-2. Pada panel **Browser**, klik kanan pada menu **PostGIS** $\rightarrow$ pilih **Load Connections...**.
-3. Pilih file [`connection.xml`](connection.xml) dari proyek ini.
-4. Klik ganda koneksi **IF4040 PostGIS** (koneksi ke `faskes_indonesia`, user: `postgres`, host: `localhost`).
-5. Drag & drop layer tabel ke kanvas peta:
+2. Pada panel **Browser** (kiri atas), klik kanan pada menu **PostGIS** $\rightarrow$ pilih **Load Connections...**.
+3. Pilih file [`connection.xml`](connection.xml) dari direktori utama proyek ini.
+4. Klik ganda koneksi **IF4040 PostGIS** (database: `faskes_indonesia`, user: `postgres`, host: `localhost`).
+5. *Drag & drop* layer tabel ke kanvas peta:
    - `provinsi` (MultiPolygon batas provinsi)
    - `kabupaten_kota` (MultiPolygon batas kab/kota)
    - `jaringan_jalan` (MultiLineString seluruh ruas jalan nasional)
    - `fasilitas_kesehatan` (Point sebaran faskes)
    - `tapak_bangunan_faskes` (MultiPolygon footprint gedung faskes)
 
----
+### B. Menjalankan Query Spasial (`queries.sql`) & Menampilkan Hasil ke Peta
+1. Pada panel **Browser**, klik kanan pada koneksi **IF4040 PostGIS** (atau skema `public`) $\rightarrow$ pilih **Execute SQL...**.
+2. Tempel (*paste*) query dari `src/queries.sql`, lalu klik **Execute**.
+3. Untuk memuat hasil query menjadi layer peta baru:
+   - Centang **Load as new layer** di bagian bawah jendela SQL.
+   - Pastikan **kedua kotak centang** di bawahnya ikut dicentang:
+     - `[✓]` **Column(s) with unique values** (pilih kolom ID bertipe `integer`, misalnya `faskes_id` atau `ROW_NUMBER() OVER ()::int AS id` untuk query agregasi Kategori E).
+     - `[✓]` **Geometry column** (pilih kolom `geom`; untuk hasil fungsi agregasi seperti `ST_Union`/`ST_Buffer`, gunakan *casting* eksplisit seperti `::geometry(MultiPolygon, 4326)` agar dirender sebagai peta, bukan tabel biasa).
+   - Klik **Load Layer**, lalu klik kanan pada layer baru di panel **Layers** $\rightarrow$ **Zoom to Layer(s)**.
+4. **Catatan Koordinat (Query Kategori D):** Bilah status QGIS menampilkan koordinat dalam format `Latitude, Longitude`, sedangkan fungsi PostGIS `ST_Point(lon, lat)` menggunakan urutan **`Longitude, Latitude`**.
 
-## 6. Model Relasional Spasial
-
-Basis data dinormalisasi (3NF) dan menghubungkan 12 entitas tabel:
-
-![Model Relasional 3NF](./assets/model_relasional.svg)
-
----
-
-## 7. Rekapitulasi Data Tersimpan di Database
-
-Hasil eksekusi seeding memuat **100% data riil nasional** ke dalam database `faskes_indonesia`:
-
-| Tabel | Tipe Spasial | Jumlah Baris | Keterangan |
-| :--- | :--- | :---: | :--- |
-| **`JARINGAN_JALAN`** | `MultiLineString` | **257.812** | Seluruh Tol, Jalan Nasional, Arteri, Kolektor, Lokal se-Indonesia |
-| **`FASILITAS_KESEHATAN`** | `Point` | **17.862** | 100% RS, Puskesmas, Klinik, Apotek seluruh Indonesia |
-| **`TAPAK_BANGUNAN_FASKES`** | `MultiPolygon` | **10.414** | Poligon footprint tapak gedung faskes |
-| **`GARIS_BATAS_ADMIN`** | `MultiLineString` | **41.390** | Seluruh batas negara, provinsi, kab/kota, dan garis pantai |
-| **`KECAMATAN`** | `MultiPolygon` | **7.069** | Seluruh kecamatan di Indonesia |
-| **`LAYANAN_SPESIALISASI`** | Junction Table | **2.014** | Relasi faskes dengan keahlian spesialisasi medis |
-| **`PUSAT_PEMERINTAHAN`** | `Point` | **557** | Ibukota negara, provinsi, dan kabupaten/kota |
-| **`KABUPATEN_KOTA`** | `MultiPolygon` | **522** | Seluruh kabupaten/kota di Indonesia |
-| **`SPESIALISASI_MEDIS`** | Master Lookup | **193** | Layanan spesialisasi medis |
-| **`PROVINSI`** | `MultiPolygon` | **34** | Seluruh provinsi di Indonesia |
-| **`KELAS_JALAN`** | Master Lookup | **14** | Klasifikasi fungsional jalan |
-| **`TIPE_FASKES`** | Master Lookup | **7** | Kategori fasilitas kesehatan |
-| **`TINGKAT_ADMIN`** | Master Lookup | **6** | Tingkat hierarki wilayah administrasi |
-| **TOTAL** | | **337.890** | **100% Data Nasional Terverifikasi (Tanpa Batasan)** |
 
 ---
 
-## 8. Ringkasan 15 Query Analisis Spasial ([`queries.sql`](src/queries.sql))
-
-| Kategori | No | Analisis Query | Fungsi Utama PostGIS |
-| :--- | :---: | :--- | :--- |
-| **A. Deskriptif** | A.1 | 10 Kab/Kota dengan faskes & kapasitas bed terbanyak | `COUNT()`, `SUM()`, `GROUP BY` |
-| | A.2 | Distribusi pengelola faskes & rata-rata staf | `AVG()`, `COUNT()` |
-| | A.3 | Daftar RS rujukan IGD 24 jam & akses kursi roda bed > 50 | Filter bersyarat deskriptif |
-| **B. Spasial Murni** | B.1 | Kabupaten/Kota yang berbatasan langsung dengan Kota Bandung | `ST_Touches()` |
-| | B.2 | Menghitung panjang jalan & jalan yang memotong batas kabupaten | `ST_Length()`, `ST_Crosses()` |
-| | B.3 | Faskes di dalam batas wilayah tanpa join kunci relasi | `ST_Within()` |
-| **C. Deskriptif & Spasial** | C.1 | Rumah sakit rujukan dalam radius 500m dari jalan arteri primer | `ST_DWithin()`, `ST_Distance()` |
-| | C.2 | Rasio kepadatan faskes per 100 km² luas wilayah Jawa Barat | `ST_Area()`, `ST_Within()` |
-| | C.3 | Ruas jalan aspal lebar > 7m yang melintasi area pelayanan faskes | `ST_DWithin()` |
-| **D. Interaktif (User Click)** | D.1 | Mencari 3 faskes terdekat dari titik klik pointer peta | Operator KNN `<->`, `ST_Distance()` |
-| | D.2 | Identifikasi hierarki wilayah (Prov, Kab, Kec) titik klik pengguna | `ST_Contains()` |
-| | D.3 | Menentukan ruas jalan terdekat & jarak tegak lurus dari posisi klik | Operator KNN `<->` |
-| **E. Agregasi Spasial** | E.1 | Menggabungkan poligon seluruh kab/kota menjadi batas provinsi utuh | `ST_Union()` |
-| | E.2 | Zona jangkauan layanan kesehatan (dissolved buffer 2 km seluruh RS) | `ST_Buffer()`, `ST_Union()` |
-| | E.3 | Koridor multigeometri jalan arteri per wilayah | `ST_LineMerge()`, `ST_Collect()` |
-
----
-
-## 9. Deliverables Pengumpulan
-
-1. **Laporan Tugas (PDF):** `IF4040_SemI2627_ProjectIII_3.pdf` memuat deskripsi kasus, model relasional, DDL, SQL, dan visualisasi QGIS.
-2. **File SQL Terpadu:** [`src/faskes_indonesia.sql`](src/faskes_indonesia.sql) (gabungan DDL + 15 Query Spasial).
-3. **File Data & Seeding:** Terarsip di [`src/zip/`](src/zip/) dan dapat dijalankan otomatis via `python3 seed_data.py`.
-
----
-
-## 10. Informasi Kelompok
+## 6. Informasi Kelompok
 
 - **Mata Kuliah:** IF4040 Pemodelan Data Lanjut
 - **Institusi:** Institut Teknologi Bandung
 - **Tahun Akademik:** Semester I 2026/2027
 - **Kelompok:** 3
 - **Anggota:**
-  1. 13523068 -	Muh Rusmin Nurwadin
-  2. 13523072 -	Sabilul Huda
-  3. 13622076	- Ziyan Agil Nur Ramadhan
-  4. 18223038	- Rafli Dwi Nugraha
+  1. 13523068 - Muh Rusmin Nurwadin
+  2. 13523072 - Sabilul Huda
+  3. 13622076 - Ziyan Agil Nur Ramadhan
+  4. 18223038 - Rafli Dwi Nugraha
