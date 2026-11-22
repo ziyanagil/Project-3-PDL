@@ -21,16 +21,17 @@ Basis data spasial ini memodelkan integrasi tiga tipe data spasial standar OGC (
 
 ```text
 Project-3-PDL/
-├── README.md                      # Dokumentasi terpadu & panduan menjalankan program
-├── connection.xml                 # Profil koneksi PostGIS siap import untuk QGIS
+├── README.md                              # Dokumentasi terpadu & panduan menjalankan program
+├── connection.xml                         # Profil koneksi PostGIS siap import untuk QGIS
 ├── assets/
-│   └── model_relasional.svg       # Diagram skema relasional 3NF
+│   └── model_relasional.svg               # Diagram skema relasional 3NF
 └── src/
-    ├── ddl_faskes_indonesia.sql   # Skema DDL tabel, constraint FK, dan spatial index GiST
-    ├── queries.sql                # Kumpulan 15 query spasial & analitik (5 kategori)
-    ├── seed_data.py               # Script otomatisasi ETL & seeding ke PostgreSQL
-    ├── seed_data.sql              # File SQL hasil generate seeding (306.515 baris data)
-    └── zip/                       # Folder dataset mentah (GeoJSON, GeoPackage)
+    ├── IF4040_SemI2627_ProjectIII_3.sql.  # DDL dan SQL statement dalam 1 file
+    ├── ddl_faskes_indonesia.sql           # Skema DDL tabel, constraint FK, dan spatial index GiST
+    ├── queries.sql                        # Kumpulan 15 query spasial & analitik (5 kategori)
+    ├── seed_data.py                       # Script otomatisasi ETL & seeding ke PostgreSQL
+    ├── seed_data.sql                      # File SQL hasil generate seeding (306.515 baris data)
+    └── zip/                               # Folder dataset mentah (GeoJSON, GeoPackage)
         ├── indonesia_hxl.geojson
         ├── hotosm_idn_roads_osm_gpkg/ (roads.gpkg)
         └── idn_admin_boundaries.geojson/
