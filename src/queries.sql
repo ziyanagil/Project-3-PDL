@@ -86,18 +86,28 @@ WHERE k.adm2_name = 'Kota Jakarta Selatan'
 -- (Tidak termasuk agregat terhadap data spasial)
 -- Pertanyaan C.1:
 -- Temukan rumah sakit (tipe = 'hospital') yang terletak dalam radius 500 meter dari ruas jalan arteri primer (highway_type = 'primary')!
+WITH rs AS (
+    SELECT faskes_id, nama_faskes, kapasitas_tempat_tidur, geom
+    FROM FASILITAS_KESEHATAN
+    WHERE id_tipe = 'hospital'
+),
+jalan_arteri AS (
+    SELECT nama_jalan, geom
+    FROM JARINGAN_JALAN
+    WHERE highway_type = 'primary'
+)
 SELECT DISTINCT
-    f.faskes_id,
-    f.nama_faskes,
-    f.kapasitas_tempat_tidur,
+    rs.faskes_id,
+    rs.nama_faskes,
+    rs.kapasitas_tempat_tidur,
     j.nama_jalan AS nama_jalan_arteri_terdekat,
-    ROUND(ST_Distance(f.geom::geography, j.geom::geography)::numeric, 2) AS jarak_meter
-FROM FASILITAS_KESEHATAN f
-JOIN JARINGAN_JALAN j ON ST_DWithin(f.geom::geography, j.geom::geography, 500)
-WHERE f.id_tipe = 'hospital'
-  AND j.highway_type = 'primary'
+    ROUND(ST_Distance(rs.geom::geography, j.geom::geography)::numeric, 2) AS jarak_meter
+FROM rs
+JOIN jalan_arteri j 
+  ON ST_DWithin(rs.geom, j.geom, 0.005) -- Memaksa PostGIS memakai GiST index (0.005° ≈ 550m di ekuator)
+ AND ST_DWithin(rs.geom::geography, j.geom::geography, 500) -- Penyaringan presisi 500 meter
 ORDER BY jarak_meter ASC
-LIMIT 25;
+LIMIT 50;
 
 -- Pertanyaan C.2:
 -- Hitung rasio kepadatan fasilitas kesehatan per 100 km² luas wilayah aktual (ST_Area) untuk masing-masing Kabupaten/Kota di Provinsi target (DKI Jakarta atau Jawa Barat)!
@@ -183,31 +193,41 @@ LIMIT 1;
 -- Pertanyaan E.1:
 -- Gabungkan seluruh polygon wilayah kabupaten/kota di suatu provinsi (ST_Union) untuk membentuk satu kesatuan geometri polygon batas provinsi tunggal!
 SELECT 
+    ROW_NUMBER() OVER ()::int AS id,
     p.adm1_name,
     COUNT(k.adm2_pcode) AS jumlah_kabupaten_tergabung,
-    ST_Multi(ST_Union(k.geom)) AS geom_provinsi_bersatu
+    ST_SetSRID(ST_Multi(ST_Union(k.geom)), 4326)::geometry(MultiPolygon, 4326) AS geom
 FROM PROVINSI p
 JOIN KABUPATEN_KOTA k ON p.adm1_pcode = k.adm1_pcode
-WHERE p.adm1_name = 'DKI Jakarta'
+WHERE p.adm1_pcode = 'ID31'
+   OR p.adm1_name ILIKE '%Jakarta%'
 GROUP BY p.adm1_pcode, p.adm1_name;
 
 -- Pertanyaan E.2:
 -- Buat zona jangkauan layanan (service area buffer 2 km) di sekitar seluruh rumah sakit rujukan, lalu gabungkan poligon-poligon penyangga tersebut (ST_Union) untuk menganalisis total wilayah jangkauan layanan tanpa tumpang-tindih (dissolved buffer)!
 SELECT 
+    ROW_NUMBER() OVER ()::int AS id,
     'Zona Jangkauan Rumah Sakit Rujukan (2 KM)' AS label_analisis,
     COUNT(f.faskes_id) AS jumlah_rumah_sakit,
-    ST_Union(ST_Buffer(f.geom::geography, 2000)::geometry) AS geom_dissolved_coverage_buffer
+    ST_SetSRID(
+        ST_Multi(ST_Union(ST_Buffer(f.geom::geography, 2000)::geometry)), 
+        4326
+    )::geometry(MultiPolygon, 4326) AS geom
 FROM FASILITAS_KESEHATAN f
 WHERE f.id_tipe = 'hospital'
-  AND f.adm2_pcode LIKE 'ID31%'; -- Area DKI Jakarta
+  AND f.adm2_pcode ILIKE 'ID31%';
 
 -- Pertanyaan E.3:
 -- Gabungkan seluruh segmen jalan arteri primer ('primary') menjadi satu kesatuan multi-geometry (ST_Collect / ST_LineMerge) per kabupaten untuk pemodelan koridor transportasi terpadu!
 SELECT 
+    ROW_NUMBER() OVER ()::int AS id,
     k.adm2_name,
     COUNT(j.road_id) AS jumlah_ruas_arteri,
     ROUND((SUM(ST_Length(j.geom::geography)) / 1000.0)::numeric, 2) AS total_panjang_arteri_km,
-    ST_LineMerge(ST_Collect(j.geom)) AS geom_koridor_arteri_terpadu
+    ST_SetSRID(
+        ST_Multi(ST_LineMerge(ST_Collect(j.geom))), 
+        4326
+    )::geometry(MultiLineString, 4326) AS geom
 FROM KABUPATEN_KOTA k
 JOIN JARINGAN_JALAN j ON k.adm2_pcode = j.adm2_pcode
 WHERE j.highway_type = 'primary'
